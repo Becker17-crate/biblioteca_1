@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Sistema Biblioteca</title>
+
+    <link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+
+<h1>Sistema Biblioteca</h1>
+
+
+
+<!-- ============================= -->
+<!-- AGREGAR LIBRO -->
+<!-- ============================= -->
+
+<h2>Agregar Libro</h2>
+
+<input type="text" id="titulo" placeholder="Titulo">
+
+<input type="text" id="autor" placeholder="Autor">
+
+<input type="number" id="stock" placeholder="Stock">
+
+
+<button onclick="agregarLibro()">
+    Agregar Libro
+</button>
+
+
+<hr>
+
+
+
+<!-- ============================= -->
+<!-- LISTA LIBROS -->
+<!-- ============================= -->
+
+<h2>Lista de Libros</h2>
+
+
+<table border="1">
+
+    <thead>
+
+        <tr>
+
+            <th>ID</th>
+
+            <th>Titulo</th>
+
+            <th>Autor</th>
+
+            <th>Stock</th>
+
+            <th>Reservar</th>
+
+            <th>Eliminar</th>
+
+        </tr>
+
+    </thead>
+
+
+    <tbody id="tablaLibros"></tbody>
+
+</table>
+
+
+
+<hr>
+
+
+
+<!-- ============================= -->
+<!-- LISTA PRESTAMOS -->
+<!-- ============================= -->
+
+<h2>Lista de Prestamos</h2>
+
+
+<table border="1">
+
+    <thead>
+
+        <tr>
+
+            <th>Usuario</th>
+
+            <th>Libro</th>
+
+            <th>Fecha</th>
+
+            <th>Eliminar</th>
+
+        </tr>
+
+    </thead>
+
+
+    <tbody id="tablaPrestamos"></tbody>
+
+</table>
+
+
+
+<script>
+
+
+
+/* ============================= */
+/* CARGAR LIBROS */
+/* ============================= */
+
+async function cargarLibros(){
+
+
+    const res = await fetch("/api/libros");
+
+    const libros = await res.json();
+
+
+    let html = "";
+
+
+    libros.forEach(libro => {
+
+
+        const deshabilitado = libro.stock == 0 ? "disabled" : "";
+
+
+        html += `
+
+        <tr>
+
+            <td>${libro.id}</td>
+
+            <td>${libro.titulo}</td>
+
+            <td>${libro.autor}</td>
+
+            <td>${libro.stock}</td>
+
+
+            <td>
+
+                <button onclick="reservarLibro(${libro.id})" ${deshabilitado}>
+
+                    Reservar
+
+                </button>
+
+            </td>
+
+
+            <td>
+
+                <button onclick="eliminarLibro(${libro.id})">
+
+                    X
+
+                </button>
+
+            </td>
+
+
+        </tr>
+
+        `;
+
+    });
+
+
+    document.getElementById("tablaLibros").innerHTML = html;
+
+
+}
+
+
+
+
+
+/* ============================= */
+/* AGREGAR LIBRO */
+/* ============================= */
+
+async function agregarLibro(){
+
+
+    const titulo = document.getElementById("titulo").value;
+
+    const autor  = document.getElementById("autor").value;
+
+    const stock  = document.getElementById("stock").value;
+
+
+
+    if(!titulo || !autor || !stock){
+
+        alert("Completa todos los campos");
+
+        return;
+
+    }
+
+
+
+    await fetch("/api/libros",{
+
+        method:"POST",
+
+        headers:{
+
+            "Content-Type":"application/json"
+
+        },
+
+        body:JSON.stringify({
+
+            titulo,
+
+            autor,
+
+            stock
+
+        })
+
+    });
+
+
+
+    document.getElementById("titulo").value = "";
+
+    document.getElementById("autor").value  = "";
+
+    document.getElementById("stock").value  = "";
+
+
+
+    cargarLibros();
+
+}
+
+
+
+
+
+/* ============================= */
+/* ELIMINAR LIBRO */
+/* ============================= */
+
+async function eliminarLibro(id){
+
+
+    if(!confirm("Eliminar libro?")) return;
+
+
+
+    await fetch("/api/libros/" + id,{
+
+        method:"DELETE"
+
+    });
+
+
+
+    cargarLibros();
+
+}
+
+
+
+
+
+/* ============================= */
+/* RESERVAR LIBRO */
+/* ============================= */
+
+async function reservarLibro(libro_id){
+
+
+    const usuario_nombre = prompt("Ingrese su nombre");
+
+
+    if(!usuario_nombre){
+
+        alert("Ingrese nombre");
+
+        return;
+
+    }
+
+
+
+    const fecha_prestamo = new Date().toISOString().split("T")[0];
+
+
+
+    await fetch("/api/prestamos",{
+
+        method:"POST",
+
+        headers:{
+
+            "Content-Type":"application/json"
+
+        },
+
+        body:JSON.stringify({
+
+            usuario_nombre,
+
+            libro_id,
+
+            fecha_prestamo
+
+        })
+
+    });
+
+
+
+    alert("Libro reservado");
+
+
+    cargarLibros();
+
+    cargarPrestamos();
+
+}
+
+
+
+
+
+/* ============================= */
+/* CARGAR PRESTAMOS */
+/* ============================= */
+
+async function cargarPrestamos(){
+
+
+    const res = await fetch("/api/prestamos");
+
+    const prestamos = await res.json();
+
+
+    let html = "";
+
+
+    prestamos.forEach(p=>{
+
+
+        const fecha = new Date(p.fecha_prestamo)
+
+        .toISOString()
+
+        .split("T")[0];
+
+
+
+        html += `
+
+        <tr>
+
+            <td>${p.usuario_nombre}</td>
+
+            <td>${p.libro}</td>
+
+            <td>${fecha}</td>
+
+            <td>
+
+                <button onclick="eliminarPrestamo(${p.id})">
+
+                    X
+
+                </button>
+
+            </td>
+
+        </tr>
+
+        `;
+
+    });
+
+
+    document.getElementById("tablaPrestamos").innerHTML = html;
+
+}
+
+
+
+
+
+/* ============================= */
+/* ELIMINAR PRESTAMO */
+/* ============================= */
+
+async function eliminarPrestamo(id){
+
+
+    if(!confirm("Eliminar prestamo?")) return;
+
+
+
+    await fetch("/api/prestamos/" + id,{
+
+        method:"DELETE"
+
+    });
+
+
+
+    alert("Prestamo eliminado");
+
+
+    cargarPrestamos();
+
+    cargarLibros();
+
+}
+
+
+
+
+
+/* ============================= */
+/* INICIO */
+/* ============================= */
+
+cargarLibros();
+
+cargarPrestamos();
+
+
+
+</script>
+
+
+
+</body>
+
+</html>
+
